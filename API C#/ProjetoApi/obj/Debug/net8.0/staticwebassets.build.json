@@ -1,0 +1,19 @@
+{
+  "Version": 1,
+  "Hash": "U/dO13S+0fdB3VlSEnkCO93mvj55fR+p5vSA5JsQ9So=",
+  "Source": "ProjetoApi",
+  "BasePath": "_content/ProjetoApi",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "ProjetoApi\\wwwroot",
+      "Source": "ProjetoApi",
+      "ContentRoot": "C:\\xampp novo\\htdocs\\ProjetoApi\\wwwroot\\",
+      "BasePath": "_content/ProjetoApi",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": []
+}

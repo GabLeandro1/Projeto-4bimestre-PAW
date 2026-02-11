@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<style>
+    table{
+        margin: 0 auto;
+        text-align: center;
+    }
+</style>
+<head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style type="text/css" id="operaUserStyle"></style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body class="p-5 container text-center text-white color-white bg-dark">
+    <h1>Selecione um livro</h1>
+    <select id="cboIdLivro">
+    </select><br><br>
+    <h1>Selecione um membro</h1>
+    <select id="cboIdMembro">
+    </select><br><br>
+    <h1>Digite a nova data de emprestimo</h1>
+    <input id="dataEmprestimo" type="date"><br><br>
+    <h1>Digite a nova data de devolução</h1>
+    <input id="dataDevolucao" type="date"><br><br>
+    <h1>Digite o novo email da biblioteca</h1>
+    <input id="email" type="email"><br><br>
+    <h1>Filtro (com base no email da biblioteca)</h1>
+    <input type="text" id="txtFiltro"><br><br>
+    <button id="btnCadastrar">Cadastrar</button><br><br><br>
+    <div id="divDados"></div><br><br>
+    <button id="btnRetorno">Retornar para o painel inicial</button><br><br>
+    <div id="divResposta" class="text-danger"></div>
+</body>
+<script>
+    let JSON_MEMBROS = {};
+    let JSON_EMPRESTIMOS = {};
+    let JSON_LIVROS = {};
+    const btnRetorno = document.getElementById("btnRetorno");
+    btnRetorno.onclick = function() {
+        window.location.href = "../painel.html";
+    }
+    const divResposta = document.getElementById("divResposta");
+    const dadosLocalStorage = localStorage.getItem("dados");
+    const objUsuario = JSON.parse(dadosLocalStorage);
+    const token = objUsuario.token;
+    console.log(token);
+    const cboIdLivro = document.getElementById("cboIdLivro");
+    const cboIdMembro = document.getElementById("cboIdMembro");
+    const objEmail = document.getElementById("email");
+    const objDataEmprestimo = document.getElementById("dataEmprestimo");
+    const objDataDevolucao = document.getElementById("dataDevolucao");
+    const btnCadastrar = document.getElementById("btnCadastrar");
+    const txtFiltro = document.getElementById("txtFiltro");
+    txtFiltro.onkeyup = function () {
+        construirTabela(JSON_EMPRESTIMOS, txtFiltro.value);
+    }
+    const divDados = document.getElementById("divDados");
+    const tabela = document.createElement("table");
+    const linha1 = document.createElement("tr");
+
+    const td0 = document.createElement("td");
+    const td1 = document.createElement("td");
+    const td2 = document.createElement("td");
+    const td3 = document.createElement("td");
+    const td4 = document.createElement("td");
+    const td5 = document.createElement("td");
+    const td6 = document.createElement("td");
+    const td7 = document.createElement("td");
+    const td8 = document.createElement("td");
+
+    td0.appendChild(document.createTextNode("ID EMPRÉSTIMO"));
+    td1.appendChild(document.createTextNode("ID MEMBRO"));
+    td2.appendChild(document.createTextNode("ID LIVRO"));
+    td3.appendChild(document.createTextNode("EMAIL DA BIBLIOTECA"));
+    td4.appendChild(document.createTextNode("DATA DO EMPRÉSTIMO"));
+    td5.appendChild(document.createTextNode("DATA DA DEVOLUÇÃO"));
+    td6.appendChild(document.createTextNode("SELECIONAR"));
+    td7.appendChild(document.createTextNode("ATUALIZAR"));
+    td8.appendChild(document.createTextNode("EXCLUIR"));
+
+    divDados.appendChild(tabela);
+    tabela.appendChild(linha1);
+
+    linha1.appendChild(td0);
+    linha1.appendChild(td1);
+    linha1.appendChild(td2);
+    linha1.appendChild(td3);
+    linha1.appendChild(td4);
+    linha1.appendChild(td5);
+    linha1.appendChild(td6);
+    linha1.appendChild(td7);
+    linha1.appendChild(td8);
+
+    btnCadastrar.onclick = function () {
+        post_emprestimos();
+    }
+    async function iniciar(){
+        await get_livros();
+        await get_membros();
+        await get_emprestimos();
+    }
+
+    iniciar();
+
+    function limparDivResposta(objDivResposta){
+        while (objDivResposta.hasChildNodes() == true) {
+            objDivResposta.removeChild(objDivResposta.firstChild);
+        }
+    }
+
+    function limparTabela() {
+        var qtdLinas = 1;
+        var totalLinhas = tabela.rows.length;
+        for (let i = qtdLinas; i < totalLinhas; i++) {
+            tabela.deleteRow(qtdLinas);
+        }
+    }
+
+    function delete_emprestimos(idEmprestimo) {
+        const URI = "/emprestimos/" + idEmprestimo;
+        console.log(URI);
+        fetch(URI, {
+            method: "DELETE",
+            headers: {
+                'Accept' : 'application/json',
+                'Content-Type' : 'application/json',
+                'Authorization': "Bearer " + token
+            }
+        }).then((resposta) => {
+            return resposta.text();
+        }).then(respostaConvertida => {
+            console.log(respostaConvertida);
+            const obj = JSON.parse(respostaConvertida);
+            if (obj.status == false){
+                limparDivResposta(divResposta);
+                let msg = obj.msg;
+                let lblMsg = document.createTextNode(msg);
+                divResposta.appendChild(lblMsg);
+            }
+            get_emprestimos();
+        }).catch(erro => {
+            console.log(erro);
+        })
+    }
+
+    function put_emprestimos(idEmprestimo, idLivro, idMembro, email, dataEmprestimo, dataDevolucao) {
+        const IdLivro = idLivro
+        const IdMembro = idMembro;
+        const Email = email;
+        const DataEmprestimo = dataEmprestimo;
+        const DataDevolucao = dataDevolucao;
+        const corpo = {
+            "emprestimo": {
+                "Livro_idLivro": IdLivro,
+                "Membro_idMembro": IdMembro,
+                "email": Email,
+                "data_emprestimo": DataEmprestimo,
+                "data_devolucao": DataDevolucao
+            }
+        }
+        const URI = "/emprestimos/" + idEmprestimo;
+        fetch(URI, {
+            method: "PUT",
+            body: JSON.stringify(corpo),
+            headers: {
+                'Accept' : 'application/json',
+                'Content-Type' : 'application/json',
+                'Authorization': "Bearer " + token
+            }
+        }).then((resposta) => {
+            return resposta.text();
+        }).then(respostaConvertida => {
+            console.log(corpo)
+            console.log(respostaConvertida);
+            const obj = JSON.parse(respostaConvertida);
+            if(obj.status == false){
+                limparDivResposta(divResposta);
+                let msg = obj.msg;
+                let lblMsg = document.createTextNode(msg);
+                divResposta.appendChild(lblMsg);
+            }
+        }).catch(erro => {
+            console.log(erro);
+        });
+    }
+
+    function selecionarEmprestimo(funcionario) {
+
+        txtIFuncionario.value = funcionario.idFuncionario;
+        txtNomeFuncionario.value = funcionario.nomeFuncionario;
+        txtEmail.value = funcionario.email;
+
+        cboCargos.value = funcionario.idCargo;
+        if (funcionario.recebeValeTransporte == 1) {
+            chxRecebeValeTransporte.checked = true;
+        } else {
+            chxRecebeValeTransporte.checked = false;
+        }
+    }
+    function construirTabela(objJson, filtro) {
+        limparTabela();
+        const emprestimos = objJson.emprestimos;
+        tabela.appendChild(linha1);
+        for (let emprestimo of emprestimos) {
+            let idEmprestimo = emprestimo.id_emprestimo;
+            let idLivro = emprestimo.id_livro;
+            let idMembro = emprestimo.id_membro;
+            let Email = emprestimo.email;
+            let dataEmprestimo = emprestimo.data_emprestimo;
+            let dataDevolucao = emprestimo.data_devolucao;
+            Email = Email.toLowerCase();
+            filtro = filtro.toLowerCase();
+            if (Email.includes(filtro) == false) {
+                continue;
+            }
+            const linha1 = document.createElement("tr");
+
+            const btnExcluir = document.createElement("button");
+            btnExcluir.appendChild(document.createTextNode("Excluir"));
+            btnExcluir.onclick = function () {
+                const idEmprestimo = emprestimo.id_emprestimo;
+                delete_emprestimos(idEmprestimo);
+            }
+
+            const txtAlterar = document.createElement("select");
+            const txtAlterar2 = document.createElement("select");
+            const txtAlterar3 = document.createElement("input");
+            const txtAlterar4 = document.createElement("input");
+            const txtAlterar5 = document.createElement("input");
+
+            montarComboLivrosTabela(txtAlterar);
+            montarComboMembrosTabela(txtAlterar2);
+
+            txtAlterar.type = 'text';
+            txtAlterar.value = idLivro;
+            txtAlterar.disabled = true;
+
+            txtAlterar2.type = 'text';
+            txtAlterar2.value = idMembro;
+            txtAlterar2.disabled = true;
+
+            txtAlterar3.type = 'date';
+            txtAlterar3.value = dataEmprestimo;
+            txtAlterar3.disabled = true;
+
+            txtAlterar4.type = 'text';
+            txtAlterar4.value = Email;
+            txtAlterar4.disabled = true;
+
+            txtAlterar5.type = 'date';
+            txtAlterar5.value = dataDevolucao;
+            txtAlterar5.disabled = true;
+
+            const btnSelecionar = document.createElement("button");
+            btnSelecionar.appendChild(document.createTextNode("Selecionar"));
+            btnSelecionar.onclick = function () {
+                txtAlterar.disabled = false;
+                txtAlterar2.disabled = false;
+                txtAlterar3.disabled = false;
+                txtAlterar4.disabled = false;
+                txtAlterar5.disabled = false;
+            }
+
+            const btnAtualizar = document.createElement("button");
+            btnAtualizar.appendChild(document.createTextNode("Atualizar"));
+            btnAtualizar.onclick = function () {                
+                const idEmprestimo = emprestimo.id_emprestimo;
+                const txt = txtAlterar.value;
+                const txt2 = txtAlterar2.value;
+                const txt3 = txtAlterar3.value;
+                const txt4 = txtAlterar4.value;
+                const txt5 = txtAlterar5.value;
+                txtAlterar.disabled = true;
+                txtAlterar2.disabled = true;
+                txtAlterar3.disabled = true;
+                txtAlterar4.disabled = true;
+                txtAlterar5.disabled = true;
+                const idLivro = txt;
+                const idMembro = txt2;
+                const dataEmprestimo = txt3;
+                const dataDevolucao = txt5;
+                const email = txt4;
+                console.log(">>>>>" + dataDevolucao);
+                put_emprestimos(idEmprestimo, idLivro, idMembro, email, dataEmprestimo, dataDevolucao);
+            }
+
+            const td0 = document.createElement("td");
+            const td1 = document.createElement("td");
+            const td2 = document.createElement("td");
+            const td3 = document.createElement("td");
+            const td4 = document.createElement("td");
+            const td5 = document.createElement("td");
+            const td6 = document.createElement("td");
+            const td7 = document.createElement("td");
+            const td8 = document.createElement("td");
+
+            td0.appendChild(document.createTextNode(emprestimo.id_emprestimo));
+            td1.appendChild(txtAlterar2);
+            td2.appendChild(txtAlterar);
+            td3.appendChild(txtAlterar4)
+            td4.appendChild(txtAlterar3);
+            td5.appendChild(txtAlterar5);
+            td6.appendChild(btnSelecionar);
+            td7.appendChild(btnAtualizar);
+            td8.appendChild(btnExcluir);
+
+            
+            linha1.appendChild(td0);
+            linha1.appendChild(td1);
+            linha1.appendChild(td2);
+            linha1.appendChild(td3);
+            linha1.appendChild(td4);
+            linha1.appendChild(td5);
+            linha1.appendChild(td6);
+            linha1.appendChild(td7);
+            linha1.appendChild(td8);
+            tabela.appendChild(linha1);
+        }
+    }
+
+    function montarComboMembros() {
+        for (let membro of JSON_MEMBROS) {
+            const nomeMembro = membro.nome;
+            const idMembro = membro.id_membro;
+            const option = document.createElement("option");
+            option.value = idMembro;
+            option.text = nomeMembro;
+            cboIdMembro.appendChild(option);
+        }
+    }
+
+    function montarComboLivros() {
+        for (let livro of JSON_LIVROS) {
+            const tituloLivro = livro.titulo;
+            const idLivro = livro.id_livro;
+            const option = document.createElement("option");
+            option.value = idLivro;
+            option.text = tituloLivro;
+            cboIdLivro.appendChild(option);
+        }
+    }
+
+    function montarComboMembrosTabela(objeto) {
+        for (let membro2 of JSON_MEMBROS) {
+            const nomeMembro = membro2.nome;
+            const idMembro = membro2.id_membro;
+            const option = document.createElement("option");
+            option.value = idMembro;
+            option.text = nomeMembro;
+            objeto.appendChild(option);
+        }
+    }
+
+    function montarComboLivrosTabela(objeto) {
+        for (let livro3 of JSON_LIVROS) {
+            const tituloLivro = livro3.titulo;
+            const idLivro = livro3.id_livro;
+            const optionIdLivro = document.createElement("option")
+            optionIdLivro.value = idLivro  ? idLivro : false; 
+            const option = document.createElement("option");
+            option.value = idLivro;
+            option.text = tituloLivro;
+            objeto.appendChild(option);
+        }
+    }
+
+    function post_emprestimos() {
+        const URI = "/emprestimos/"
+        console.log(URI);
+        const IdLivro = cboIdLivro.value;
+        const IdMembro = cboIdMembro.value;
+        const Email = objEmail.value;
+        const DataEmprestimo = objDataEmprestimo.value;
+        const DataDevolucao = objDataDevolucao.value;
+
+        const corpo = {
+            emprestimo: {
+                Livro_idLivro: IdLivro,
+                Membro_idMembro: IdMembro,
+                email: Email,
+                data_emprestimo: DataEmprestimo,
+                data_devolucao: DataDevolucao
+            }
+        };
+        console.log(corpo);
+        fetch(URI, {
+            method: "POST",
+            body: JSON.stringify(corpo),
+            headers: {
+                'Accept' : 'application/json',
+                'Content-Type' : 'application/json',
+                'Authorization': ""
+            }
+        }).then((resposta) => {
+            return resposta.text();
+        }).then(respostaConvertida => {
+            console.log(respostaConvertida);
+            const obj = JSON.parse(respostaConvertida);
+            if(obj.status == false){
+                limparDivResposta(divResposta);
+                let msg = obj.msg;
+                let lblMsg = document.createTextNode(msg);
+                divResposta.appendChild(lblMsg);
+            }
+            get_emprestimos();
+        }).catch(erro => {
+            console.log(erro);
+        });
+    }
+    async function get_membros() {
+        const URI = "/membros/"
+        console.log(URI);
+        await fetch(URI, {
+            method: "GET",
+            headers: {
+                'Accept' : 'application/json',
+                'Content-Type' : 'application/json',
+                'Authorization': "Bearer " + token
+            }
+        }).then((resposta) => {
+            return resposta.text();
+        }).then(respostaConvertida => {
+            console.log(respostaConvertida);
+            JSON_MEMBROS = JSON.parse(respostaConvertida);
+            JSON_MEMBROS = JSON_MEMBROS.membros;
+            montarComboMembros();
+            const obj = JSON.parse(respostaConvertida);
+            if(obj.status == false){
+                limparDivResposta(divResposta);
+                let msg = obj.msg;
+                let lblMsg = document.createTextNode(msg);
+                divResposta.appendChild(lblMsg);
+            }
+        }).catch(erro => {
+            console.log(erro);
+        });
+    }
+    async function get_livros() {
+        const URI = "/livros/"
+        console.log(URI);
+        await fetch(URI, {
+            method: "GET",
+            headers: {
+                'Accept' : 'application/json',
+                'Content-Type' : 'application/json',
+                'Authorization': "Bearer " + token
+            }
+        }).then((resposta) => {
+            return resposta.text();
+        }).then(respostaConvertida => {
+            console.log(respostaConvertida);
+            JSON_LIVROS = JSON.parse(respostaConvertida);
+            JSON_LIVROS = JSON_LIVROS.livros;
+            montarComboLivros();
+            const obj = JSON.parse(respostaConvertida);
+            if(obj.status == false){
+                limparDivResposta(divResposta);
+                let msg = obj.msg;
+                let lblMsg = document.createTextNode(msg);
+                divResposta.appendChild(lblMsg);
+            }
+        }).catch(erro => {
+            console.log(erro);
+        });
+    }
+    async function get_emprestimos() {
+        const URI = "/emprestimos/"
+        console.log(URI);
+        await fetch(URI, {
+            method: "GET",
+            headers: {
+                'Accept' : 'application/json',
+                'Content-Type' : 'application/json',
+                'Authorization': "Bearer " + token
+            }
+        }).then((resposta) => {
+            return resposta.text();
+        }).then(respostaConvertida => {
+            console.log(respostaConvertida);
+            JSON_EMPRESTIMOS = JSON.parse(respostaConvertida);
+            construirTabela(JSON_EMPRESTIMOS, '');
+            const obj = JSON.parse(respostaConvertida);
+            if(obj.status == false){
+                limparDivResposta(divResposta);
+                let msg = obj.msg;
+                let lblMsg = document.createTextNode(msg);
+                divResposta.appendChild(lblMsg);
+            }
+        }).catch(erro => {
+            console.log(erro);
+        });
+    }
+</script>
+</html>

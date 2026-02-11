@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<style>
+    table{
+        margin: 0 auto;
+        text-align: center;
+    }
+</style>
+<head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style type="text/css" id="operaUserStyle"></style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projeto</title>
+</head>
+<body class="p-5 container text-center text-white color-white bg-dark">
+    <h1>Cadastre com um arquivo JSON</h1>
+    <input type="file" id="arquivo" /><br><br>
+    <button id="btnCadastrar">Cadastrar</button><br><br><br>
+    <button id="btnRetorno">Retornar para o painel inicial</button><br><br>
+    <button id="btnRetorno2">Retornar para o painel de gerenciamente de membros</button><br><br>
+    <div id="divResposta" class="text-danger"></div>
+</body>
+<script>
+        const divResposta = document.getElementById("divResposta");
+        const dadosLocalStorage = localStorage.getItem("dados");
+        const objUsuario = JSON.parse(dadosLocalStorage);
+
+        const txtArquivo = document.getElementById('arquivo');
+
+        const btnrRetornar = document.getElementById('btnRetorno');
+        const btnrRetornar2 = document.getElementById('btnRetorno2');
+
+        const btnCadastrar = document.getElementById('btnCadastrar');
+
+        btnrRetornar.onclick = function () {
+            window.location.href = "../painel.html";
+        }
+
+        btnrRetornar2.onclick = function () {
+            window.location.href = "gerenciarMembro.html";
+        }
+
+        btnCadastrar.onclick = function () {
+            const arquivo = txtArquivo.files[0];
+            if (!arquivo) {
+                window.alert("Por favor, selecione um arquivo JSON.");
+                return;
+            }
+            function limparDivResposta(objDivResposta){
+                while (objDivResposta.hasChildNodes() == true) {
+                    objDivResposta.removeChild(objDivResposta.firstChild);
+                }
+            }
+            const membro = new FileReader();
+            membro.onload = function (event) {
+                const conteudoJSON = event.target.result;
+                try {
+                    const dadosJSON = JSON.parse(conteudoJSON);
+                    const URI = "/membros/json/";
+                    fetch(URI, {
+                        method: "POST",
+                        headers: {
+                            'Authorization': 'Bearer ' + objUsuario.token,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(dadosJSON)
+                    }).then((resposta) => {
+                        return resposta.text();
+                    }).then(respostaConvertida => {
+                        console.log(respostaConvertida);
+                        const resposta = JSON.parse(respostaConvertida);
+                        if (resposta.status == true) {
+                            winfow.alert("Dados cadastrados com sucesso");
+                        } else {
+                            limparDivResposta(divResposta)
+                            let msg = resposta.msg;
+                            let lblMsg = document.createTextNode(msg);
+                            divResposta.appendChild(lblMsg);
+                        }
+                    }).catch(erro => {
+                        console.log("Erro na requisição:", erro);
+                    });
+                } catch (erro) {
+                    window.alert("Erro ao processar o arquivo JSON: " + erro.message);
+                }
+            };
+
+            membro.readAsText(arquivo);
+        }
+</script>
